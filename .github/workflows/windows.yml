@@ -1,0 +1,53 @@
+name: Flutter Windows CI
+
+concurrency:
+  group: amlak-panah-windows-release-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  windows-build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Enable Windows desktop
+        run: flutter config --enable-windows-desktop
+      - name: Generate Windows project files
+        run: flutter create --platforms=windows --project-name=amlak_panah .
+      - name: Restore original Panah logo
+        shell: pwsh
+        run: |
+          Copy-Item assets/panah_logo.webp.b64 assets/panah_logo.webp -Force
+          if ((Get-Item assets/panah_logo.webp).Length -le 0) { throw "Panah logo asset is empty" }
+      - name: Download Persian OCR model
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force assets/tessdata | Out-Null
+          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/fas.traineddata" -OutFile assets/tessdata/fas.traineddata
+          if ((Get-Item assets/tessdata/fas.traineddata).Length -le 0) { throw "Persian OCR model download is empty" }
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Run tests
+        run: flutter test
+      - name: Build Windows release
+        run: flutter build windows --release
+      - name: Package Windows release
+        shell: pwsh
+        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath build/amlak-panah-windows-release.zip -Force
+      - name: Upload Windows release
+        uses: actions/upload-artifact@v4
+        with:
+          name: amlak-panah-windows-release
+          path: build/amlak-panah-windows-release.zip
+          if-no-files-found: error
