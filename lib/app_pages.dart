@@ -174,6 +174,14 @@ class _PropertyFormState extends State<PropertyForm>{
       final image = await picker.pickImage(source: ImageSource.gallery, imageQuality: 92);
       if (image == null) return;
       if (mounted) setState(() { selectedImages.add(image); });
+      if (Platform.isWindows) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('در نسخه ویندوز، خواندن خودکار متن از تصویر هنوز فعال نیست؛ تصویر اضافه شد و می‌توانید اطلاعات را دستی وارد کنید.'),
+          ));
+        }
+        return;
+      }
       final extracted = await TesseractOcr.extractText(
         image.path,
         config: OCRConfig(language: 'fas', engine: OCREngine.tesseract),
