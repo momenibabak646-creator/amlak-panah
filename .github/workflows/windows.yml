@@ -1,7 +1,7 @@
 name: Flutter Windows CI
 
 concurrency:
-  group: amlak-panah-windows-release-${{ github.ref }}
+  group: amlak-panah-windows-release-\${{ github.ref }}
   cancel-in-progress: true
 
 on:
@@ -46,18 +46,14 @@ jobs:
         shell: pwsh
         run: |
           $packageRoot = Join-Path $env:LOCALAPPDATA 'Pub/Cache/hosted/pub.dev'
-          $sqliteDll = Get-ChildItem -Path $packageRoot -Filter sqlite3.dll -Recurse |
-            Where-Object { $_.FullName -match 'sqflite_common_ffi-[^\\]+\\lib\\src\\windows\\sqlite3.dll
-      - name: Upload Windows release
-        uses: actions/upload-artifact@v4
-        with:
-          name: amlak-panah-windows-release
-          path: build/amlak-panah-windows-release.zip
-          if-no-files-found: error
- } |
+          $ffiPackage = Get-ChildItem -Path $packageRoot -Directory |
+            Where-Object { $_.Name -like 'sqflite_common_ffi-*' } |
+            Sort-Object Name -Descending |
             Select-Object -First 1
-          if (-not $sqliteDll) { throw 'Bundled sqlite3.dll was not found in sqflite_common_ffi cache' }
-          Copy-Item $sqliteDll.FullName 'build/windows/x64/runner/Release/sqlite3.dll' -Force
+          if (-not $ffiPackage) { throw 'sqflite_common_ffi package was not found in Pub cache' }
+          $sqliteDll = Join-Path $ffiPackage.FullName 'lib/src/windows/sqlite3.dll'
+          if (-not (Test-Path $sqliteDll)) { throw 'Bundled sqlite3.dll was not found in sqflite_common_ffi package' }
+          Copy-Item $sqliteDll 'build/windows/x64/runner/Release/sqlite3.dll' -Force
           if ((Get-Item 'build/windows/x64/runner/Release/sqlite3.dll').Length -le 0) { throw 'sqlite3.dll copy is empty' }
       - name: Package Windows release
         shell: pwsh
