@@ -42,6 +42,23 @@ jobs:
         run: flutter test
       - name: Build Windows release
         run: flutter build windows --release
+      - name: Copy bundled SQLite runtime
+        shell: pwsh
+        run: |
+          $packageRoot = Join-Path $env:LOCALAPPDATA 'Pub/Cache/hosted/pub.dev'
+          $sqliteDll = Get-ChildItem -Path $packageRoot -Filter sqlite3.dll -Recurse |
+            Where-Object { $_.FullName -match 'sqflite_common_ffi-[^\\]+\\lib\\src\\windows\\sqlite3.dll
+      - name: Upload Windows release
+        uses: actions/upload-artifact@v4
+        with:
+          name: amlak-panah-windows-release
+          path: build/amlak-panah-windows-release.zip
+          if-no-files-found: error
+ } |
+            Select-Object -First 1
+          if (-not $sqliteDll) { throw 'Bundled sqlite3.dll was not found in sqflite_common_ffi cache' }
+          Copy-Item $sqliteDll.FullName 'build/windows/x64/runner/Release/sqlite3.dll' -Force
+          if ((Get-Item 'build/windows/x64/runner/Release/sqlite3.dll').Length -le 0) { throw 'sqlite3.dll copy is empty' }
       - name: Package Windows release
         shell: pwsh
         run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath build/amlak-panah-windows-release.zip -Force
