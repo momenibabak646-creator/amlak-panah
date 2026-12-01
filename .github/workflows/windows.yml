@@ -36,13 +36,7 @@ jobs:
           if ((Get-Item assets/tessdata/fas.traineddata).Length -le 0) { throw "Persian OCR model download is empty" }
       - name: Install dependencies
         run: flutter pub get
-      - name: Analyze
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings
-      - name: Run tests
-        run: flutter test
-      - name: Build Windows release
-        run: flutter build windows --release
-      - name: Copy bundled SQLite runtime
+      - name: Stage bundled SQLite runtime for tests
         shell: pwsh
         run: |
           $packageRoot = Join-Path $env:LOCALAPPDATA 'Pub/Cache/hosted/pub.dev'
@@ -53,7 +47,19 @@ jobs:
           if (-not $ffiPackage) { throw 'sqflite_common_ffi package was not found in Pub cache' }
           $sqliteDll = Join-Path $ffiPackage.FullName 'lib/src/windows/sqlite3.dll'
           if (-not (Test-Path $sqliteDll)) { throw 'Bundled sqlite3.dll was not found in sqflite_common_ffi package' }
-          Copy-Item $sqliteDll 'build/windows/x64/runner/Release/sqlite3.dll' -Force
+          Copy-Item $sqliteDll 'sqlite3.dll' -Force
+          if ((Get-Item 'sqlite3.dll').Length -le 0) { throw 'sqlite3.dll staging is empty' }
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Run tests
+        run: flutter test
+      - name: Build Windows release
+        run: flutter build windows --release
+      - name: Copy bundled SQLite runtime
+        shell: pwsh
+        run: |
+          if (-not (Test-Path 'sqlite3.dll')) { throw 'Staged sqlite3.dll was not found' }
+          Copy-Item 'sqlite3.dll' 'build/windows/x64/runner/Release/sqlite3.dll' -Force
           if ((Get-Item 'build/windows/x64/runner/Release/sqlite3.dll').Length -le 0) { throw 'sqlite3.dll copy is empty' }
       - name: Package Windows release
         shell: pwsh

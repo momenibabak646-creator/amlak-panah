@@ -32,6 +32,10 @@ jobs:
           curl -fL --retry 3 https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/fas.traineddata -o assets/tessdata/fas.traineddata
       - name: Install dependencies
         run: flutter pub get
+      - name: Install SQLite system library for FFI tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsqlite3-0 libsqlite3-dev
       - name: Analyze
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - name: Run tests
