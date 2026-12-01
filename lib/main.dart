@@ -6,9 +6,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app_config.dart';
 import 'app_pages.dart';
 import 'brand_logo.dart';
+import 'local_store.dart';
 
 Future<void> main() async {
  WidgetsFlutterBinding.ensureInitialized();
+ await LocalStore.initialize();
  await AppConfig.initialize();
  runApp(const AmlakPanahApp());
 }
