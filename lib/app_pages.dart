@@ -102,7 +102,7 @@ class _PropertiesPageState extends State<PropertiesPage>{
   }
 
   @override void initState(){super.initState();load();}
-  Future<void> load()async{try{final me=await AmlakSupabase.profile();manager=me['role']=='manager'&&me['is_active']==true;currentUserId=AmlakSupabase.uid;final r=await AmlakSupabase.loadProperties();if(mounted)setState(()=>rows=r);}catch(e){_error(e);}finally{if(mounted)setState(()=>loading=false);}}
+  Future<void> load()async{currentUserId=AmlakSupabase.uid;try{final me=await AmlakSupabase.profile();manager=me['role']=='manager'&&me['is_active']==true;}catch(_){manager=false;}try{final r=await AmlakSupabase.loadProperties();if(mounted)setState(()=>rows=r);}catch(e){_error(e);}finally{if(mounted)setState(()=>loading=false);}}
   bool canManageProperty(Map<String,dynamic> p)=>canEditProperty(manager:manager,currentUserId:currentUserId,ownerId:p['owner_id']?.toString());
   void _error(Object e)=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('خطا: $e')));
   List<Map<String,dynamic>> get filtered=>rows.where((p){final text='${p['title']} ${p['address']} ${p['neighborhood']} ${p['phone']} ${p['file_code']}'.toLowerCase();final price=_num(p['price'])??0,area=_num(p['area'])??0;final loP=_num(minPrice.text),hiP=_num(maxPrice.text),loA=_num(minArea.text),hiA=_num(maxArea.text);return text.contains(query.toLowerCase())&&(deal=='همه'||p['deal_type']==deal)&&(kind=='همه'||p['property_type']==kind)&&(loP==null||price>=loP)&&(hiP==null||price<=hiP)&&(loA==null||area>=loA)&&(hiA==null||area<=hiA);}).toList();
@@ -275,7 +275,7 @@ class ReportsPage extends StatefulWidget{const ReportsPage({super.key});@overrid
 class _ReportsPageState extends State<ReportsPage>{
  bool loading=true;bool manager=false;List<Map<String,dynamic>> p=[];
  @override void initState(){super.initState();load();}
- Future<void> load()async{try{manager=await AmlakSupabase.isManager();p=await AmlakSupabase.loadProperties();}catch(_){}if(mounted)setState(()=>loading=false);}
+ Future<void> load()async{try{p=await AmlakSupabase.loadProperties();}catch(_){}try{manager=await AmlakSupabase.isManager();}catch(_){manager=false;}if(mounted)setState(()=>loading=false);}
  @override Widget build(BuildContext context){
   num sum(String key)=>p.fold<num>(0,(v,x)=>v+(num.tryParse(x[key]?.toString()??'')??0));
   final active=p.where((x)=>x['status']=='active').length,sold=p.where((x)=>x['status']=='sold').length,rented=p.where((x)=>x['status']=='rented').length,negotiable=p.where((x)=>x['negotiable']==true).length;

@@ -23,6 +23,19 @@ class AmlakPanahApp extends StatelessWidget {
 }
 class AuthGate extends StatelessWidget {
  const AuthGate({super.key});
+
+ Future<Map<String, dynamic>?> _loadProfile(String userId) async {
+  final row = await Supabase.instance.client
+      .from('profiles')
+      .select('is_active,role,full_name')
+      .eq('id', userId)
+      .maybeSingle();
+  if (row != null) {
+   await LocalStore.saveCachedProfile(userId, Map<String, dynamic>.from(row));
+  }
+  return row == null ? null : Map<String, dynamic>.from(row);
+ }
+
  @override Widget build(BuildContext context){
   if(!AppConfig.hasSupabase){
    return const AccountStatusPage(
@@ -38,14 +51,23 @@ class AuthGate extends StatelessWidget {
     if(user==null)return const SignInPage();
     return FutureBuilder<Map<String,dynamic>?>(
      key:ValueKey(user.id),
-     future:client.from('profiles').select('is_active').eq('id',user.id).maybeSingle(),
+     future:_loadProfile(user.id),
      builder:(context,profileSnapshot){
       if(profileSnapshot.connectionState==ConnectionState.waiting){
        return const Scaffold(body:Center(child:CircularProgressIndicator()));
       }
       if(profileSnapshot.hasError){
-       return const AccountStatusPage(
-        message:'وضعیت حساب بررسی نشد. اتصال اینترنت را بررسی کنید و دوباره وارد شوید.',
+       return FutureBuilder<Map<String, dynamic>?>(
+        future: LocalStore.getCachedProfile(user.id, maxAge: const Duration(hours: 8)),
+        builder: (context, cached) {
+         if (cached.connectionState == ConnectionState.waiting) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+         }
+         if (cached.data?['is_active'] == true) return const AppShell();
+         return const AccountStatusPage(
+          message:'وضعیت حساب از سرور دریافت نشد و اعتبار ذخیره‌شده آفلاین نیز موجود یا معتبر نیست. برای ورود دوباره اتصال اینترنت را برقرار کنید.',
+         );
+        },
        );
       }
       if(profileSnapshot.data==null||profileSnapshot.data!['is_active']!=true){

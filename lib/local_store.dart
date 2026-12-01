@@ -36,7 +36,7 @@ class LocalStore {
 
     _database = await sq.openDatabase(
       resolvedPath,
-      version: 1,
+      version: 2,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE local_rows (
@@ -69,6 +69,24 @@ class LocalStore {
         await db.execute(
           'CREATE INDEX sync_queue_user_status_idx ON sync_queue(user_id, status, created_at)',
         );
+        await db.execute('''
+          CREATE TABLE cached_profiles (
+            user_id TEXT PRIMARY KEY,
+            payload TEXT NOT NULL,
+            verified_at TEXT NOT NULL
+          )
+        ''');
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute('''
+            CREATE TABLE IF NOT EXISTS cached_profiles (
+              user_id TEXT PRIMARY KEY,
+              payload TEXT NOT NULL,
+              verified_at TEXT NOT NULL
+            )
+          ''');
+        }
       },
     );
   }
@@ -183,6 +201,9 @@ class LocalStore {
     final output = <Map<String, dynamic>>[];
     for (final item in stored) {
       final row = _decode(item['payload']);
+      // Offline fallback is deliberately limited to records owned by this
+      // account, even if a manager previously cached shared properties.
+      if (table == 'properties' && row['owner_id']?.toString() != userId) continue;
       final queue = await db.query(
         'sync_queue',
         columns: <String>['status'],
@@ -497,6 +518,41 @@ class LocalStore {
       result[row['status'].toString()] = (row['total'] as num).toInt();
     }
     return result;
+  }
+
+  static Future<void> saveCachedProfile(
+    String userId,
+    Map<String, dynamic> profile,
+  ) async {
+    final db = await _db;
+    await db.insert(
+      'cached_profiles',
+      <String, Object?>{
+        'user_id': userId,
+        'payload': _json(profile),
+        'verified_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      conflictAlgorithm: sq.ConflictAlgorithm.replace,
+    );
+  }
+
+  static Future<Map<String, dynamic>?> getCachedProfile(
+    String userId, {
+    Duration maxAge = const Duration(hours: 8),
+  }) async {
+    final db = await _db;
+    final rows = await db.query(
+      'cached_profiles',
+      where: 'user_id = ?',
+      whereArgs: <Object>[userId],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    final verifiedAt = DateTime.tryParse(rows.first['verified_at'].toString());
+    if (verifiedAt == null || DateTime.now().toUtc().difference(verifiedAt) > maxAge) {
+      return null;
+    }
+    return _decode(rows.first['payload']);
   }
 
   static Future<void> close() async {
