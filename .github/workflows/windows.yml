@@ -1,7 +1,7 @@
 name: Flutter Windows CI
 
 concurrency:
-  group: amlak-panah-windows-release-\${{ github.ref }}
+  group: amlak-panah-windows-release-${{ github.ref }}
   cancel-in-progress: true
 
 on:
