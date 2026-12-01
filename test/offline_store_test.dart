@@ -126,4 +126,29 @@ void main() {
 
     expect(await LocalStore.readRows('user-b', 'customers'), isEmpty);
   });
+
+  test('manager shared rows are never exposed by offline fallback', () async {
+    final own = <String, dynamic>{
+      'id': LocalStore.newUuid(),
+      'owner_id': 'manager-a',
+      'title': 'فایل خود مدیر',
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+    };
+    final shared = <String, dynamic>{
+      'id': LocalStore.newUuid(),
+      'owner_id': 'consultant-b',
+      'title': 'فایل مشاور',
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+    };
+    await LocalStore.cacheRemoteRows(
+      'manager-a',
+      'properties',
+      [own, shared],
+      includeShared: true,
+    );
+
+    final offlineRows = await LocalStore.readRows('manager-a', 'properties');
+    expect(offlineRows.map((row) => row['id']), [own['id']]);
+  });
+
 }

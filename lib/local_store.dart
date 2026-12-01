@@ -202,8 +202,8 @@ class LocalStore {
     for (final item in stored) {
       final row = _decode(item['payload']);
       // Offline fallback is deliberately limited to records owned by this
-      // account, even if a manager previously cached shared properties.
-      if (table == 'properties' && row['owner_id']?.toString() != userId) continue;
+      // account, even if a manager previously cached shared rows.
+      if (row['owner_id']?.toString() != userId) continue;
       final queue = await db.query(
         'sync_queue',
         columns: <String>['status'],

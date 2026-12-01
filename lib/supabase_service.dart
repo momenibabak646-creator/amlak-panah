@@ -225,12 +225,46 @@ class AmlakSupabase {
     if (table != 'customers' && table != 'followups') {
       throw ArgumentError('ذخیره آفلاین برای این جدول فعال نیست.');
     }
+    var manager = false;
+    try {
+      manager = await isManager();
+    } catch (_) {
+      manager = false;
+    }
+
     final now = DateTime.now().toUtc().toIso8601String();
     final rowId = id ?? LocalStore.newUuid();
-    final existing = id == null ? null : await LocalStore.getRow(uid, table, rowId);
+    Map<String, dynamic>? existing = id == null
+        ? null
+        : await LocalStore.getRow(uid, table, rowId);
+
     if (id != null && existing == null) {
-      throw StateError('برای ویرایش آفلاین، ابتدا فهرست را در حالت آنلاین بارگذاری کنید.');
+      try {
+        final remote = Map<String, dynamic>.from(
+          await client.from(table).select().eq('id', rowId).single(),
+        );
+        if (remote['owner_id']?.toString() != uid && !manager) {
+          throw const AuthException('ویرایش اطلاعات متعلق به مشاور دیگر مجاز نیست.');
+        }
+        await LocalStore.cacheRemoteRows(
+          uid,
+          table,
+          <Map<String, dynamic>>[remote],
+          includeShared: manager,
+        );
+        existing = remote;
+      } catch (error) {
+        if (error is AuthException) rethrow;
+        throw StateError('برای ویرایش آفلاین، ابتدا رکورد متعلق به همین حساب را در حالت آنلاین بارگذاری کنید.');
+      }
     }
+
+    if (existing != null &&
+        existing['owner_id']?.toString() != uid &&
+        !manager) {
+      throw const AuthException('ویرایش اطلاعات متعلق به مشاور دیگر مجاز نیست.');
+    }
+
     final data = <String, dynamic>{
       ...values,
       'id': rowId,
@@ -244,6 +278,19 @@ class AmlakSupabase {
   }
 
   static Future<void> deleteRow(String table, String id) async {
+    final existing = await LocalStore.getRow(uid, table, id);
+    if (existing == null) {
+      throw StateError('برای حذف آفلاین، ابتدا فهرست را در حالت آنلاین بارگذاری کنید.');
+    }
+    var manager = false;
+    try {
+      manager = await isManager();
+    } catch (_) {
+      manager = false;
+    }
+    if (existing['owner_id']?.toString() != uid && !manager) {
+      throw const AuthException('حذف آفلاین فقط برای فایل‌های متعلق به همین حساب مجاز است.');
+    }
     await LocalStore.queueDelete(uid, table, id);
     await syncPending();
   }
@@ -275,24 +322,41 @@ class AmlakSupabase {
   }) async {
     num? n(String value) => num.tryParse(value.replaceAll(',', '').trim());
     final rowId = id ?? LocalStore.newUuid();
+    var manager = false;
+    try {
+      manager = await isManager();
+    } catch (_) {
+      manager = false;
+    }
     Map<String, dynamic>? existing = id == null
         ? null
         : await LocalStore.getRow(uid, 'properties', rowId);
 
     if (id != null && existing == null) {
-      final remote = Map<String, dynamic>.from(
-        await client.from('properties').select(propertySelect).eq('id', rowId).single(),
-      );
-      final manager = await isManager();
-      if (remote['owner_id']?.toString() != uid && !manager) {
-        throw const AuthException('ویرایش فایل مشاور دیگر مجاز نیست.');
+      try {
+        final remote = Map<String, dynamic>.from(
+          await client.from('properties').select(propertySelect).eq('id', rowId).single(),
+        );
+        if (remote['owner_id']?.toString() != uid && !manager) {
+          throw const AuthException('ویرایش فایل مشاور دیگر مجاز نیست.');
+        }
+        await LocalStore.cacheRemoteRows(
+          uid,
+          'properties',
+          <Map<String, dynamic>>[remote],
+          includeShared: manager,
+        );
+        existing = remote;
+      } catch (error) {
+        if (error is AuthException) rethrow;
+        throw StateError('برای ویرایش آفلاین، ابتدا فایل را در حالت آنلاین بارگذاری کنید.');
       }
-      await LocalStore.cacheRemoteRows(uid, 'properties', <Map<String, dynamic>>[remote], includeShared: manager);
-      existing = remote;
     }
 
-    if (existing != null && existing['owner_id']?.toString() != uid) {
-      throw const AuthException('ویرایش آفلاین فقط برای فایل‌های متعلق به همین حساب مجاز است.');
+    if (existing != null &&
+        existing['owner_id']?.toString() != uid &&
+        !manager) {
+      throw const AuthException('ویرایش فایل مشاور دیگر مجاز نیست.');
     }
 
     final now = DateTime.now().toUtc().toIso8601String();
