@@ -7,6 +7,7 @@ import 'app_config.dart';
 import 'app_pages.dart';
 import 'brand_logo.dart';
 import 'local_store.dart';
+import 'panah_theme.dart';
 
 Future<void> main() async {
  WidgetsFlutterBinding.ensureInitialized();
@@ -18,7 +19,7 @@ class AmlakPanahApp extends StatelessWidget {
  const AmlakPanahApp({super.key});
  @override Widget build(BuildContext context)=>MaterialApp(
   debugShowCheckedModeBanner:false,title:'املاک پناه',
-  theme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:const Color(0xFFB58A35)),scaffoldBackgroundColor:const Color(0xFFF7F6F2)),
+  theme:PanahTheme.dark(),
   home:const Directionality(textDirection:TextDirection.rtl,child:AuthGate()));
 }
 class AuthGate extends StatelessWidget {
