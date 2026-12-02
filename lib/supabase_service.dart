@@ -5,12 +5,13 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'local_store.dart';
+import 'sync_contract.dart';
 
 class AmlakSupabase {
   AmlakSupabase._();
   static final client = Supabase.instance.client;
   static const bucket = 'property-images';
-  static const propertySelect = 'id,owner_id,title,property_type,deal_type,city,address,area,price,deposit,monthly_rent,bedrooms,description,features,status,created_at,phone,seller_name,document_type,building_age,parking,elevator,storage,latitude,longitude,transaction_type,neighborhood,file_code,updated_at,sold_at,expires_at,negotiable,assigned_to';
+  static const propertySelect = propertySyncSelect;
   static bool _syncing = false;
   static User? get currentUser => client.auth.currentUser;
   static String get uid => currentUser?.id ?? (throw const AuthException('ابتدا وارد حساب شوید.'));
@@ -63,7 +64,7 @@ class AmlakSupabase {
         }
 
         try {
-          final remote = await client.from(table).select().eq('id', rowId).maybeSingle();
+          final remote = await client.from(table).select(syncSelectColumns(table)).eq('id', rowId).maybeSingle();
           final base = item['base_payload'] == null
               ? null
               : Map<String, dynamic>.from(item['base_payload'] as Map);
@@ -121,11 +122,9 @@ class AmlakSupabase {
             continue;
           }
 
-          payload.remove('id');
-          payload.remove('owner_id');
-          payload.remove('created_at');
+          final updatePayload = buildSyncUpdatePayload(table, payload);
           final saved = Map<String, dynamic>.from(
-            await client.from(table).update(payload).eq('id', rowId).select().single(),
+            await client.from(table).update(updatePayload).eq('id', rowId).select().single(),
           );
           await LocalStore.markSyncedUpsert(userId, table, rowId, saved);
         } catch (error) {
