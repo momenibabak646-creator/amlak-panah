@@ -132,19 +132,55 @@ class _PropertiesPageState extends State<PropertiesPage>{
         sellerName:result['seller_name'],documentType:result['document_type'],
         description:result['description'],status:result['status'],negotiable:result['negotiable'],
       );
-      await AmlakSupabase.savePrivateNote(saved['id'].toString(),result['private_note']??'');
-      if(isManagerNow){
-        await AmlakSupabase.saveManagerFinancials(
-          saved['id'].toString(),
-          commissionAmount:result['commission_amount']??'',
-          consultantShare:result['consultant_share']??'',
+      // The property is durably queued locally before any network-only
+      // metadata or image upload is attempted. Keep each secondary operation
+      // independent so one offline failure cannot hide a successfully saved
+      // property or prevent the remaining uploads from being attempted.
+      final secondaryFailures=<String>[];
+      try {
+        await AmlakSupabase.savePrivateNote(
+          saved['id'].toString(), result['private_note']??'',
         );
+      } catch (_) {
+        secondaryFailures.add('یادداشت خصوصی (نیازمند اتصال اینترنت)');
+      }
+      if(isManagerNow){
+        try {
+          await AmlakSupabase.saveManagerFinancials(
+            saved['id'].toString(),
+            commissionAmount:result['commission_amount']??'',
+            consultantShare:result['consultant_share']??'',
+          );
+        } catch (_) {
+          secondaryFailures.add('اطلاعات مالی مدیر (نیازمند اتصال اینترنت)');
+        }
       }
       for(final image in List<XFile>.from(result['_images']??[])){
-        await AmlakSupabase.uploadImage(saved['id'].toString(),image);
+        try {
+          await AmlakSupabase.uploadImage(saved['id'].toString(),image);
+        } catch (_) {
+          secondaryFailures.add('یک یا چند تصویر (نیازمند اتصال اینترنت)');
+        }
       }
-      final refreshed=await AmlakSupabase.loadProperties();
-      if(mounted)setState(()=>rows=refreshed);
+      // Refresh from the server when possible; on offline failure, retain the
+      // already persisted local row returned by saveProperty.
+      try {
+        final refreshed=await AmlakSupabase.loadProperties();
+        if(mounted)setState(()=>rows=refreshed);
+      } catch (_) {
+        final localIndex=rows.indexWhere((row)=>row['id']==saved['id']);
+        if(mounted)setState((){
+          if(localIndex>=0){rows[localIndex]=saved;}else{rows.insert(0,saved);}
+        });
+      }
+      if(mounted){
+        final message=secondaryFailures.isEmpty
+          ? 'مشخصات ملک ذخیره شد.'
+          : 'مشخصات ملک ذخیره شد؛ موارد زیر هنوز به سرور نرسیده‌اند: ${secondaryFailures.toSet().join('، ')}';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content:Text(message),duration:const Duration(seconds:7)),
+        );
+      }
     }catch(e){_error(e);}
   }
 
