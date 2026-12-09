@@ -116,7 +116,12 @@ class _PropertiesPageState extends State<PropertiesPage>{
       try{
         initial.addAll(await AmlakSupabase.loadPrivateData(initial['id'].toString()));
         if(isManagerNow)initial.addAll(await AmlakSupabase.loadManagerFinancials(initial['id'].toString()));
-      }catch(e){_error(e);}
+      }catch(e){
+        // Do not open an edit form with incomplete private/financial metadata.
+        // Saving blank fallback fields could overwrite data that was not read.
+        _error(Exception('اطلاعات خصوصی/مالی این فایل دریافت نشد؛ برای جلوگیری از پاک‌شدن ناخواسته، ویرایش متوقف شد. پس از اتصال پایدار دوباره تلاش کنید.'));
+        return;
+      }
     }
     final result=await showDialog<Map<String,dynamic>>(context:context,builder:(_)=>PropertyForm(initial:initial,manager:isManagerNow));
     if(result==null)return;
