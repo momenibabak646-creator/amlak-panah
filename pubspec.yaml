@@ -1,7 +1,7 @@
 name: amlak_panah
 description: Amlak Panah Real Estate App
 publish_to: 'none'
-version: 1.0.2+3
+version: 1.0.3+4
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -14,6 +14,11 @@ dependencies:
   shared_preferences: ^2.5.3
   image_picker: ^1.1.2
   tesseract_ocr: ^0.6.0
+  path: ^1.9.1
+  path_provider: ^2.1.5
+  sqflite: ^2.4.2
+  sqflite_common_ffi: '>=2.3.7 <2.4.0'
+  sqlite3: ^2.9.4
 
 dev_dependencies:
   flutter_test:
